@@ -1,0 +1,111 @@
+### VisionInspect AI — API Tests
+### Use with VS Code REST Client or similar .http runners
+### Set variables after signup/login
+
+@baseUrl = http://localhost:8000
+@accessToken = {{login.response.body.access_token}}
+
+### Health check
+GET {{baseUrl}}/health
+
+### --- Authentication ---
+
+### Signup (quality engineer)
+# @name signup
+POST {{baseUrl}}/auth/signup
+Content-Type: application/json
+
+{
+  "name": "Jane Engineer",
+  "email": "engineer@visioninspect.test",
+  "password": "password123",
+  "role": "quality_engineer"
+}
+
+### Signup (factory supervisor)
+POST {{baseUrl}}/auth/signup
+Content-Type: application/json
+
+{
+  "name": "Bob Supervisor",
+  "email": "supervisor@visioninspect.test",
+  "password": "password123",
+  "role": "factory_supervisor"
+}
+
+### Login
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "engineer@visioninspect.test",
+  "password": "password123"
+}
+
+### Get current user
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{accessToken}}
+
+### --- Admin (supervisor only) ---
+
+### List all users (requires supervisor token)
+GET {{baseUrl}}/admin/users
+Authorization: Bearer {{accessToken}}
+
+### --- Products ---
+
+### List products
+GET {{baseUrl}}/products
+Authorization: Bearer {{accessToken}}
+
+### --- Inspections ---
+
+### Upload single image
+POST {{baseUrl}}/inspections/upload
+Authorization: Bearer {{accessToken}}
+Content-Type: multipart/form-data; boundary=----FormBoundary
+
+------FormBoundary
+Content-Disposition: form-data; name="product_id"
+
+1
+------FormBoundary
+Content-Disposition: form-data; name="file"; filename="sample.png"
+Content-Type: image/png
+
+< ./sample.png
+------FormBoundary--
+
+### List inspections (all filters optional: ?status=pending&product_id=1&user_id=1)
+GET {{baseUrl}}/inspections
+Authorization: Bearer {{accessToken}}
+
+### List pending inspections
+GET {{baseUrl}}/inspections?status=pending
+Authorization: Bearer {{accessToken}}
+
+### Get inspection detail
+GET {{baseUrl}}/inspections/1
+Authorization: Bearer {{accessToken}}
+
+### Batch upload (multiple files)
+POST {{baseUrl}}/inspections/upload-batch
+Authorization: Bearer {{accessToken}}
+Content-Type: multipart/form-data; boundary=----BatchBoundary
+
+------BatchBoundary
+Content-Disposition: form-data; name="product_id"
+
+1
+------BatchBoundary
+Content-Disposition: form-data; name="files"; filename="img1.png"
+Content-Type: image/png
+
+< ./img1.png
+------BatchBoundary
+Content-Disposition: form-data; name="files"; filename="img2.png"
+Content-Type: image/png
+
+< ./img2.png
+------BatchBoundary--
