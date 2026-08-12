@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from fastapi import HTTPException, UploadFile, status
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.config import get_settings
 from app.models.inspection import Inspection, InspectionStatus
@@ -87,7 +87,7 @@ def create_inspection(
     db.commit()
     inspection = (
         db.query(Inspection)
-        .options(joinedload(Inspection.product), joinedload(Inspection.uploaded_by))
+        .options(joinedload(Inspection.product), joinedload(Inspection.uploaded_by), selectinload(Inspection.defects))
         .filter(Inspection.id == inspection.id)
         .first()
     )
@@ -108,7 +108,7 @@ def list_inspections(
     """
     query = (
         db.query(Inspection)
-        .options(joinedload(Inspection.product), joinedload(Inspection.uploaded_by))
+        .options(joinedload(Inspection.product), joinedload(Inspection.uploaded_by), selectinload(Inspection.defects))
         .order_by(Inspection.created_at.desc())
     )
 
@@ -176,6 +176,16 @@ def get_inspection(db: Session, inspection_id: int, current_user: User) -> Inspe
 
 
 def _to_summary(inspection: Inspection) -> InspectionSummary:
+    defects = getattr(inspection, "defects", []) or []
+    count = len(defects)
+    summary_text = None
+    if count > 0:
+        first = defects[0]
+        cat = (first.product_category or "Product").replace("_", " ").title()
+        dtype = (first.defect_type or "Defect").replace("_", " ").title()
+        conf_pct = round((first.confidence_score or 0) * 100)
+        summary_text = f"{count} defect{'s' if count > 1 else ''} found ({cat}: {dtype}, Conf {conf_pct}%)"
+
     return InspectionSummary(
         id=inspection.id,
         product_id=inspection.product_id,
@@ -185,4 +195,6 @@ def _to_summary(inspection: Inspection) -> InspectionSummary:
         uploaded_by_user_id=inspection.uploaded_by_user_id,
         uploaded_by_name=inspection.uploaded_by.name,
         created_at=inspection.created_at,
+        defect_count=count,
+        defect_summary=summary_text,
     )

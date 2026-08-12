@@ -16,6 +16,12 @@ class InspectionCreate(BaseModel):
 class DefectResponse(BaseModel):
     id: int
     defect_type: str
+    product_category: Optional[str] = None
+    raw_class_name: Optional[str] = None
+    bbox_x_min: Optional[float] = None
+    bbox_y_min: Optional[float] = None
+    bbox_x_max: Optional[float] = None
+    bbox_y_max: Optional[float] = None
     severity_score: Optional[float] = None
     size_score: Optional[float] = None
     location_score: Optional[float] = None
@@ -34,6 +40,9 @@ class InspectionSummary(BaseModel):
     uploaded_by_user_id: int
     uploaded_by_name: str
     created_at: datetime
+    defect_count: Optional[int] = 0
+    defect_summary: Optional[str] = None
+
 
 
 class InspectionDetail(BaseModel):

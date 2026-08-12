@@ -45,6 +45,7 @@ export default function TeamOverviewPage() {
     total: inspections.length,
     pending: inspections.filter((i) => i.status === "pending").length,
     passed: inspections.filter((i) => i.status === "passed").length,
+    needsReview: inspections.filter((i) => i.status === "needs_review").length,
     failed: inspections.filter((i) => i.status === "failed").length,
   };
 
@@ -57,11 +58,12 @@ export default function TeamOverviewPage() {
           <p className="text-sm text-slate-500">All inspections across the factory floor</p>
         </div>
 
-        <div className="mb-6 grid gap-4 sm:grid-cols-4">
+        <div className="mb-6 grid gap-4 sm:grid-cols-5">
           {[
             { label: "Total", value: stats.total, color: "text-slate-900" },
-            { label: "Pending", value: stats.pending, color: "text-amber-600" },
+            { label: "Pending", value: stats.pending, color: "text-slate-600" },
             { label: "Passed", value: stats.passed, color: "text-emerald-600" },
+            { label: "Needs Review", value: stats.needsReview, color: "text-amber-600" },
             { label: "Failed", value: stats.failed, color: "text-red-600" },
           ].map((s) => (
             <div key={s.label} className="card text-center">
@@ -77,7 +79,7 @@ export default function TeamOverviewPage() {
             {users.map((u) => (
               <span
                 key={u.id}
-                className="rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-700"
+                className="rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-700 capitalize"
               >
                 {u.name} · {u.role.replace("_", " ")}
               </span>
@@ -85,18 +87,24 @@ export default function TeamOverviewPage() {
           </div>
         </div>
 
-        <div className="mb-4 flex gap-2">
-          {["", "pending", "passed", "failed"].map((s) => (
+        <div className="mb-4 flex flex-wrap gap-2">
+          {[
+            { id: "", label: "All" },
+            { id: "pending", label: "Pending" },
+            { id: "passed", label: "Passed" },
+            { id: "needs_review", label: "Needs Review" },
+            { id: "failed", label: "Failed" },
+          ].map((s) => (
             <button
-              key={s || "all"}
-              onClick={() => setStatusFilter(s)}
+              key={s.id || "all"}
+              onClick={() => setStatusFilter(s.id)}
               className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
-                statusFilter === s
+                statusFilter === s.id
                   ? "bg-brand-600 text-white"
                   : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
               }`}
             >
-              {s ? s.charAt(0).toUpperCase() + s.slice(1) : "All"}
+              {s.label}
             </button>
           ))}
         </div>

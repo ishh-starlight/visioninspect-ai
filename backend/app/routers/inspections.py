@@ -65,3 +65,14 @@ def get_inspection(
 ):
     """Get full inspection detail including image URL and defects."""
     return inspection_service.get_inspection(db, inspection_id, current_user)
+
+
+@router.post("/{inspection_id}/predict", response_model=InspectionDetail)
+def predict_inspection(
+    inspection_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Run AI defect detection on an uploaded inspection image."""
+    from app.services import defect_detection
+    return defect_detection.run_prediction(db, inspection_id, current_user)

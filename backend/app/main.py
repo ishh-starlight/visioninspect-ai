@@ -10,16 +10,18 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.core.config import get_settings
-from app.core.database import SessionLocal
+from app.core.database import Base, SessionLocal, engine
 from app.routers import admin, auth, inspections, products
 from app.services.seed_service import seed_products, seed_roles
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Startup: ensure upload dir exists and seed default roles/products."""
+    """Startup: ensure upload dir exists, create tables, and seed default roles/products."""
     settings = get_settings()
     Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
+
+    Base.metadata.create_all(bind=engine)
 
     db = SessionLocal()
     try:

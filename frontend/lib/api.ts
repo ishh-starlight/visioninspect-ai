@@ -30,10 +30,25 @@ export interface InspectionSummary {
   product_id: number;
   product_name: string;
   image_url: string;
-  status: "pending" | "passed" | "failed";
+  status: "pending" | "passed" | "failed" | "needs_review";
   uploaded_by_user_id: number;
   uploaded_by_name: string;
   created_at: string;
+  defect_count?: number;
+  defect_summary?: string | null;
+}
+
+export interface Defect {
+  id: number;
+  defect_type: string;
+  product_category?: string | null;
+  raw_class_name?: string | null;
+  bbox_x_min?: number | null;
+  bbox_y_min?: number | null;
+  bbox_x_max?: number | null;
+  bbox_y_max?: number | null;
+  severity_score?: number | null;
+  confidence_score?: number | null;
 }
 
 export interface InspectionDetail {
@@ -42,12 +57,7 @@ export interface InspectionDetail {
   image_url: string;
   status: string;
   uploaded_by: User;
-  defects: Array<{
-    id: number;
-    defect_type: string;
-    severity_score: number | null;
-    confidence_score: number | null;
-  }>;
+  defects: Defect[];
   created_at: string;
 }
 
@@ -120,6 +130,9 @@ export const api = {
 
   getInspection: (token: string, id: number) =>
     request<InspectionDetail>(`/inspections/${id}`, {}, token),
+
+  runPrediction: (token: string, id: number) =>
+    request<InspectionDetail>(`/inspections/${id}/predict`, { method: "POST" }, token),
 
   uploadInspection: (token: string, productId: number, file: File) => {
     const form = new FormData();

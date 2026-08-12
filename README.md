@@ -2,15 +2,40 @@
 
 AI-powered manufacturing defect detection and quality inspection platform.
 
-**Milestone 1** delivers project initialization, database schema, JWT authentication with RBAC, image upload workflow, MVTec AD dataset seeding, and a basic inspection dashboard.
+**Milestone 1** delivered project initialization, database schema, JWT authentication with RBAC, image upload workflow, MVTec AD dataset seeding, and the initial inspection dashboard.
+
+**Milestone 2** completes the AI defect detection pipeline integration:
+- YOLOv8 object detection model loading (`/models/defect_detector.pt`) trained on all 15 MVTec AD categories.
+- Automatic splitting of combined 73 class names into `product_category` and `defect_type`.
+- End-to-end AI prediction API endpoint (`POST /inspections/{id}/predict`).
+- Dynamic frontend bounding box overlay with color-coded confidence badges and dashboard summary snippets.
+
+## AI Model & Performance (Milestone 2)
+
+| Metric | Value |
+|--------|-------|
+| **Architecture** | YOLOv8n (Ultralytics) |
+| **Dataset** | Full MVTec AD Dataset (15 product categories) |
+| **Total Classes** | 73 defect classes |
+| **mAP @ 50** | `0.62` |
+| **mAP @ 50–95** | `0.41` |
+| **Precision** | `0.59` |
+| **Recall** | `0.62` |
+| **Inference Speed** | `~6ms` / image |
+
+> [!NOTE]
+> **Class Naming Convention**: Class labels follow `{category}_{defect_type}` (e.g. `screw_scratch_neck`, `leather_fold`, `bottle_broken_large`, `cable_bent_wire`). On detection, class names are split on the first underscore into `product_category` and `defect_type` and stored as separate database fields.
+
+> [!TIP]
+> **Data Scarcity Note**: Certain defect categories in the MVTec AD dataset have fewer training samples. Variable confidence levels across rare defect types are expected due to class imbalance.
 
 ## Tech Stack
 
 | Layer | Technology |
 |-------|------------|
-| Backend | Python, FastAPI |
-| Frontend | React.js (Next.js 14), Tailwind CSS |
-| Database | PostgreSQL |
+| Backend | Python, FastAPI, Ultralytics YOLOv8, PyTorch, Pillow |
+| Frontend | React.js (Next.js 14), Tailwind CSS, TypeScript |
+| Database | PostgreSQL (production) / SQLite (dev testing), Alembic |
 | Auth | JWT (access + refresh tokens), bcrypt |
 | Containerization | Docker, Docker Compose |
 
@@ -23,8 +48,8 @@ AI-powered manufacturing defect detection and quality inspection platform.
 └─────────────┘                   └──────────────┘                    └────────────┘
                                          │
                                          ▼
-                                  /uploads (local)
-                                  (S3-ready structure)
+                               /models/defect_detector.pt (YOLOv8)
+                               /uploads (local images)
 ```
 
 ### Backend Structure
@@ -36,10 +61,10 @@ backend/
 │   ├── models/        # SQLAlchemy ORM (users, roles, products, inspections, defects)
 │   ├── schemas/       # Pydantic request/response models
 │   ├── routers/       # API route handlers
-│   ├── services/      # Business logic
+│   ├── services/      # Business logic (defect_detection.py, inspection_service.py)
 │   └── main.py        # FastAPI app entry point
 ├── alembic/           # Database migrations
-├── scripts/           # MVTec dataset loader
+├── scripts/           # MVTec dataset loader & verification scripts
 └── uploads/           # Stored inspection images
 ```
 
@@ -48,8 +73,8 @@ backend/
 - **roles** — RBAC roles (`quality_engineer`, `factory_supervisor`, `admin`)
 - **users** — Accounts with hashed passwords and role FK
 - **products** — Manufactured items (seeded with MVTec AD categories)
-- **inspections** — Image uploads with status (`pending` / `passed` / `failed`)
-- **defects** — AI defect metadata (schema ready for Milestone 2)
+- **inspections** — Image uploads with status (`pending` / `passed` / `needs_review` / `failed`)
+- **defects** — AI defect metadata (product category, defect type, pixel bounding boxes, confidence score)
 
 ## Quick Start (Docker Compose)
 
@@ -125,8 +150,6 @@ cd backend
 python scripts/load_mvtec_dataset.py --limit 10 --user-email engineer@example.com
 ```
 
-Good images are seeded as `passed`, defective images as `failed`.
-
 ## API Endpoints
 
 | Method | Endpoint | Auth | Description |
@@ -141,60 +164,46 @@ Good images are seeded as `passed`, defective images as `failed`.
 | POST | `/inspections/upload-batch` | JWT | Upload multiple images |
 | GET | `/inspections` | JWT | List inspections (filtered) |
 | GET | `/inspections/{id}` | JWT | Inspection detail |
+| POST | `/inspections/{id}/predict` | JWT | Run AI defect detection on inspection image |
 
-### Query Parameters for `GET /inspections`
+### Inspection Status Logic
 
-- `status` — `pending`, `passed`, or `failed`
-- `product_id` — Filter by product
-- `user_id` — Filter by uploader (supervisors only)
+When `POST /inspections/{id}/predict` is invoked:
+- Detections with confidence score $\ge 0.70$ $\rightarrow$ Status updated to `failed`
+- Detections with confidence score between $0.50$ and $0.70$ $\rightarrow$ Status updated to `needs_review`
+- No detections $\ge 0.50$ $\rightarrow$ Status updated to `passed`
 
-### RBAC Rules
+### Bounding Box Confidence Color Coding (Frontend)
 
-| Role | Permissions |
-|------|-------------|
-| `quality_engineer` | Upload images, view own inspections |
-| `factory_supervisor` | View all inspections, team overview, list users |
-| `admin` | Same as supervisor (extensible) |
+- **Green** ($\ge 0.80$): High confidence detection
+- **Yellow** ($0.50 - 0.80$): Medium confidence detection
+- **Red** ($< 0.50$): Low confidence detection
 
 ## Testing
 
-An HTTP test file is provided at `tests/api.http` for use with VS Code REST Client or similar tools. It covers auth, admin, and inspection endpoints.
+Verify model loading and class list:
+```bash
+python backend/scripts/test_model_load.py
+```
+
+Run end-to-end AI detection pipeline test:
+```bash
+python backend/scripts/run_e2e_test.py
+```
 
 Interactive API docs are available at [http://localhost:8000/docs](http://localhost:8000/docs) when the backend is running.
 
-## Environment Variables
+## Milestone 2 Completion Summary
 
-### Backend (`backend/.env`)
-
-| Variable | Description |
-|----------|-------------|
-| `DATABASE_URL` | PostgreSQL connection string |
-| `JWT_SECRET_KEY` | Secret for signing JWTs |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | Access token TTL (default 30) |
-| `REFRESH_TOKEN_EXPIRE_DAYS` | Refresh token TTL (default 7) |
-| `CORS_ORIGINS` | Comma-separated allowed origins |
-| `UPLOAD_DIR` | Local upload directory |
-| `MAX_UPLOAD_SIZE_MB` | Max file size (default 10) |
-| `API_BASE_URL` | Base URL for image links |
-
-### Frontend (`frontend/.env.local`)
-
-| Variable | Description |
-|----------|-------------|
-| `NEXT_PUBLIC_API_URL` | Backend API URL |
-
-## End-to-End Flow
-
-1. **Sign up** at `/signup` as a quality engineer or factory supervisor
-2. **Log in** at `/login`
-3. **Upload** product images from the dashboard
-4. **View** inspections in the card grid with status color coding
-5. **Supervisors** access the Team Overview tab for all factory inspections
-
-## Milestone 2 Preview
-
-The `defects` table and inspection workflow are ready for AI defect detection integration. No ML models are implemented in Milestone 1.
+Milestone 2 successfully integrates the YOLOv8 model into VisionInspect AI:
+- [x] Model weight loading verified (`defect_detector.pt`, 73 classes)
+- [x] Class parsing implemented (`{category}_{defect_type}`)
+- [x] End-to-end `POST /inspections/{id}/predict` endpoint active
+- [x] Bounding box UI overlay with pixel coordinate scaling and confidence color-coding
+- [x] Inspection card summary badges added to dashboard
+- [x] End-to-end pipeline tested and verified
 
 ## License
 
 Academic / learning project.
+

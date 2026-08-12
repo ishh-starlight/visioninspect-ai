@@ -14,6 +14,7 @@ class InspectionStatus(str, enum.Enum):
     pending = "pending"
     passed = "passed"
     failed = "failed"
+    needs_review = "needs_review"
 
 
 # PostgreSQL native enum — DDL is managed by Alembic, not metadata.create_all()
